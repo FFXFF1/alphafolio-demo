@@ -16,7 +16,7 @@ assert.equal(
   'The original market snapshot and daily bars must stay intact',
 );
 
-const files = ['data.js', 'views.js', 'app.js', 'mobile.js'];
+const files = ['data.js', 'views.js', 'app.js', 'mobile.js', 'architecture.js'];
 for (const name of files) {
   const syntax = spawnSync(process.execPath, ['--check', fileURLToPath(publicFile(name))], { encoding: 'utf8' });
   assert.equal(syntax.status, 0, `${name}: ${syntax.stderr || syntax.error || 'syntax check failed'}`);
@@ -47,8 +47,16 @@ for (const name of ['index.html', 'mobile.html', 'about.html']) {
   assert.match(html, /<title>AlphaFolio/);
   assert.match(html, /name="description"/);
   assert.match(html, /rel="icon"[^>]+href="brand\.svg"/);
+  assert.match(html, /href="architecture\.css"/, `${name} must include the architecture theme`);
+  assert.match(html, /src="architecture\.js"/, `${name} must load the architecture guide`);
   assert.doesNotMatch(html, /\bhelson(?:\.top)?\b|pi native|ainativecrm|opendot|(?:src|href)="https?:/i);
 }
+assert.match(read('about.html'), /id="architecture"/);
+assert.doesNotMatch(read('about.html'), /class="data-notes"/);
+assert.match(read('index.html'), /data-architecture-welcome/);
+assert.match(read('mobile.html'), /data-architecture-welcome/);
+for (const name of ['app.js', 'mobile.js']) assert.match(read(name), /data-architecture-open/);
+assert.doesNotMatch(read('architecture.css'), /@import|url\(['"]?https?:/i);
 for (const name of ['styles.css', 'mobile.css', 'about.css']) {
   const css = read(name);
   assert.match(css, /--accent: #a63e22/);

@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="AlphaFolio 项目介绍，查看美股科技投研流程、行情来源和 Agent 回放边界。" />
+  <meta name="description" content="AlphaFolio 项目介绍，查看美股科技投研流程、桌面工作台架构与核心状态机。" />
   <title>AlphaFolio · 项目介绍</title>
   <link rel="icon" type="image/svg+xml" href="brand.svg" />
   <link rel="stylesheet" href="about.css" />
+  <link rel="stylesheet" href="architecture.css" />
 </head>
 <body>
   <main>
@@ -17,6 +18,7 @@
       <nav aria-label="体验 AlphaFolio">
         <a class="cta" href="index.html#/today">打开桌面工作台</a>
         <a href="mobile.html#/today">打开手机版</a>
+        <a href="#architecture">查看设计架构</a>
       </nav>
     </header>
 
@@ -41,15 +43,13 @@
       </div>
     </section>
 
-    <section class="data-notes" aria-labelledby="data-title">
-      <h2 id="data-title">行情、Agent 回放与本地状态</h2>
-      <dl>
-        <div><dt>行情与 K 线</dt><dd>K 线使用随站发布的历史快照。Cloudflare Worker 可更新美股延迟报价，失败时继续显示已有数据。</dd></div>
-        <div><dt>Agent 与评测</dt><dd>副驾驶、研究报告与评测结果来自内置样例，供交互回放。</dd></div>
-        <div><dt>示例组合</dt><dd>持仓、提醒和主题设置保存在当前浏览器。组合可在本地编辑，无交易执行。</dd></div>
-      </dl>
+    <section id="architecture" aria-labelledby="architecture-heading">
+      <h2 id="architecture-heading">设计架构</h2>
+      <div class="arch-guide" data-architecture-page></div>
     </section>
+
     <footer>AlphaFolio · fyx</footer>
   </main>
+  <script src="architecture.js"></script>
 </body>
 </html>

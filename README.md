@@ -4,7 +4,7 @@ AlphaFolio 是面向美股科技股的静态投研演示，支持历史 K 线、
 
 组合与研究事件使用示例数据。Cloudflare Worker 的 Yahoo Finance 代理可以刷新延迟报价，K 线仍来自随站发布的历史快照。
 
-[在线演示](https://alphafolio.myfyx.top/) · [手机端](https://alphafolio.myfyx.top/mobile) · [项目介绍](https://alphafolio.myfyx.top/about)
+[在线演示](https://alphafolio.myfyx.top/) · [手机端](https://alphafolio.myfyx.top/mobile) · [设计架构](https://alphafolio.myfyx.top/about#architecture)
 
 ## 本地预览
 
@@ -18,6 +18,8 @@ python -m http.server 8788 --bind 127.0.0.1 --directory public
 - [桌面](http://127.0.0.1:8788/#/today)
 - [手机](http://127.0.0.1:8788/mobile.html#/today)
 - [项目介绍](http://127.0.0.1:8788/about.html)
+
+工作台初次打开时会显示架构导览。桌面和手机顶部均可重新打开，项目介绍页也提供架构全景、运行路径和设计细节。
 
 ## 部署
 

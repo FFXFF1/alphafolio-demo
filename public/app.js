@@ -475,6 +475,9 @@
             </div>
 
             <div class="topbar-right">
+              <button class="btn sm" type="button" data-architecture-open>
+                ${V.icon('fileText', 13)}<span>架构导览</span>
+              </button>
               <button class="btn sm" data-action="refresh-yahoo" title="同步 Yahoo Finance 行情">
                 ${V.icon('refresh', 13)}<span>${refreshingYahoo ? '同步中...' : 'Yahoo 行情'}</span>
               </button>

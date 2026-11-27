@@ -828,6 +828,7 @@
             <button class="btn" style="justify-content:flex-start;" data-m-nav="/events">${V.icon('calendar', 14)}<span>催化事件日历</span></button>
             <button class="btn" style="justify-content:flex-start;" data-m-nav="/evaluation">${V.icon('flask', 14)}<span>基准评测对比</span></button>
             <button class="btn" style="justify-content:flex-start;" data-m-nav="/settings">${V.icon('settings', 14)}<span>连接与系统设置</span></button>
+            <button class="btn" type="button" style="justify-content:flex-start;" data-architecture-open>${V.icon('fileText', 14)}<span>架构导览</span></button>
             <a class="btn" style="justify-content:flex-start;" href="about.html">${V.icon('book', 14)}<span>项目介绍</span></a>
           </div>
           <div style="display:flex;gap:8px;padding-top:4px;border-top:1px solid var(--border);">
@@ -883,6 +884,7 @@
           <span class="m-title">${V.esc(titles[route] || 'AlphaFolio Mobile')}</span>
         </div>
         <div class="m-header-right">
+          <button class="btn sm" type="button" data-architecture-open aria-label="架构导览">${V.icon('fileText', 13)}<span>架构</span></button>
           <button class="btn sm" id="m-hdr-yahoo" title="同步 Yahoo 行情">${V.icon('refresh', 13)}<span>${syncingYahoo ? '同步..' : 'Yahoo'}</span></button>
           <a class="btn sm" href="index.html#${V.esc(route === '/copilot' ? '/today' : route)}">${V.icon('monitor', 13)}<span>桌面版</span></a>
         </div>
