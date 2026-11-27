@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="AlphaFolio 项目介绍，查看美股科技投研流程、行情来源和 Agent 回放边界。" />
+  <title>AlphaFolio · 项目介绍</title>
+  <link rel="icon" type="image/svg+xml" href="brand.svg" />
+  <link rel="stylesheet" href="about.css" />
+</head>
+<body>
+  <main>
+    <header class="hero">
+      <div class="brand"><img src="brand.svg" width="30" height="30" alt="" /> AlphaFolio</div>
+      <h1>美股科技投研工作台</h1>
+      <p>从个股行情、组合敞口到投资逻辑复盘，把研究依据和待验证的问题留在同一个工作台。</p>
+      <nav aria-label="体验 AlphaFolio">
+        <a class="cta" href="index.html#/today">打开桌面工作台</a>
+        <a href="mobile.html#/today">打开手机版</a>
+      </nav>
+    </header>
+
+    <section aria-labelledby="workflow-title">
+      <h2 id="workflow-title">可以从一次组合复盘开始</h2>
+      <div class="workflow">
+        <article>
+          <h3>查看敞口</h3>
+          <p>在示例组合里核对持仓权重、集中度和触发的提醒。以 NVDA 与 AVGO 为例，识别两只股票共同带来的 AI 半导体敞口。</p>
+          <a href="index.html#/portfolio">查看示例组合 <span aria-hidden="true">→</span></a>
+        </article>
+        <article>
+          <h3>核验标的</h3>
+          <p>切换日线、周线和横向对比，再结合研究报告与事件样例，复核投资逻辑中的前提。</p>
+          <a href="index.html#/workspace">打开行情工作台 <span aria-hidden="true">→</span></a>
+        </article>
+        <article>
+          <h3>回放分析</h3>
+          <p>用副驾驶复现组合复盘或数据缺口场景，查看预设的分析结果、工具记录和证据来源。</p>
+          <a href="mobile.html#/copilot">打开 Agent 回放 <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    </section>
+
+    <section class="data-notes" aria-labelledby="data-title">
+      <h2 id="data-title">行情、Agent 回放与本地状态</h2>
+      <dl>
+        <div><dt>行情与 K 线</dt><dd>K 线使用随站发布的历史快照。Cloudflare Worker 可更新美股延迟报价，失败时继续显示已有数据。</dd></div>
+        <div><dt>Agent 与评测</dt><dd>副驾驶、研究报告与评测结果来自内置样例，供交互回放。</dd></div>
+        <div><dt>示例组合</dt><dd>持仓、提醒和主题设置保存在当前浏览器。组合可在本地编辑，无交易执行。</dd></div>
+      </dl>
+    </section>
+    <footer>AlphaFolio · fyx</footer>
+  </main>
+</body>
+</html>

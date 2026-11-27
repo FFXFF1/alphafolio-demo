@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  --bg: #faf7f4;
+  --surface: #fffcfa;
+  --ink: #292322;
+  --muted: #605650;
+  --line: #e9e0d9;
+  --accent: #a63e22;
+  --accent-fg: #ffffff;
+  --accent-soft: #f6e7df;
+  font-family: system-ui, "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #151316;
+    --surface: #211e22;
+    --ink: #f9f1ec;
+    --muted: #c5b5ad;
+    --line: #443934;
+    --accent: #ffad86;
+    --accent-fg: #32190f;
+    --accent-soft: #382721;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: var(--bg); line-height: 1.65; }
+main { max-width: 1080px; margin: 0 auto; padding: clamp(18px, 5vw, 56px); }
+h1, h2, h3, p, dl, dd { margin: 0; }
+h1 { margin-top: 24px; font-size: clamp(1.8rem, 5vw, 3.2rem); line-height: 1.15; letter-spacing: -0.04em; }
+h2 { font-size: clamp(1.1rem, 2.7vw, 1.4rem); }
+h3 { font-size: 1rem; }
+p, dd, footer { color: var(--muted); }
+p { margin-top: 8px; }
+a { color: var(--accent); font-weight: 650; text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.hero, article, .data-notes { border: 1px solid var(--line); background: var(--surface); }
+.hero {
+  padding: clamp(20px, 5vw, 48px);
+  border-radius: 18px;
+  background: linear-gradient(125deg, var(--surface) 64%, var(--accent-soft));
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 720; color: var(--accent); }
+nav { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+nav a {
+  padding: 8px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-decoration: none;
+}
+nav .cta { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+section { margin-top: 26px; }
+.workflow { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); margin-top: 12px; }
+article, .data-notes { padding: 18px; border-radius: 11px; }
+article { display: flex; flex-direction: column; }
+article p { flex: 1; }
+article a { margin-top: 12px; width: fit-content; }
+dl { margin-top: 12px; }
+dl div { display: grid; grid-template-columns: minmax(5.5em, 9em) minmax(0, 1fr); gap: 12px; padding: 9px 0; }
+dl div + div { border-top: 1px solid var(--line); }
+dt { font-weight: 670; }
+footer { margin-top: 22px; font-size: 0.86rem; }
+@media (max-width: 520px) { dl div { grid-template-columns: 1fr; gap: 3px; } }
