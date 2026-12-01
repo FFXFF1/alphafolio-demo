@@ -355,7 +355,7 @@ a { color: inherit; text-decoration: none; }
 /* Segmented Sub-tabs */
 .seg-bar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   background: var(--surface-muted);
   padding: 3px;
   border-radius: 10px;

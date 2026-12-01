@@ -3,53 +3,54 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="AlphaFolio 项目介绍，查看美股科技投研流程、桌面工作台架构与核心状态机。" />
-  <title>AlphaFolio · 项目介绍</title>
+  <meta name="description" content="从 NVDA 与 AVGO 的历史分时、公司披露到 Agent 研究回放，探索 AlphaFolio 的投研流程与桌面架构。" />
+  <title>AlphaFolio · 项目介绍与系统架构</title>
   <link rel="icon" type="image/svg+xml" href="brand.svg" />
   <link rel="stylesheet" href="about.css" />
   <link rel="stylesheet" href="architecture.css" />
 </head>
 <body>
+  <header class="masthead">
+    <a class="brand" href="index.html#/today"><img src="brand.svg" width="30" height="30" alt="" /> AlphaFolio</a>
+    <nav aria-label="本页导航"><a href="#workflow">组合复盘</a><a href="#architecture">系统架构</a><a href="#recovery-case">恢复案例</a></nav>
+  </header>
   <main>
-    <header class="hero">
-      <div class="brand"><img src="brand.svg" width="30" height="30" alt="" /> AlphaFolio</div>
-      <h1>美股科技投研工作台</h1>
-      <p>从个股行情、组合敞口到投资逻辑复盘，把研究依据和待验证的问题留在同一个工作台。</p>
-      <nav aria-label="体验 AlphaFolio">
-        <a class="cta" href="index.html#/today">打开桌面工作台</a>
-        <a href="mobile.html#/today">打开手机版</a>
-        <a href="#architecture">查看设计架构</a>
-      </nav>
-    </header>
-
-    <section aria-labelledby="workflow-title">
-      <h2 id="workflow-title">可以从一次组合复盘开始</h2>
+    <div class="hero">
+      <div>
+        <h1>美股科技<br>投研工作台</h1>
+        <p>从组合里的两只半导体股票出发，沿着分时走势、公司披露和研究记录，复核一次投资判断。</p>
+        <div class="actions"><a class="cta" href="index.html#/today">打开桌面工作台 <span aria-hidden="true">→</span></a><a href="mobile.html#/today">打开手机版</a></div>
+      </div>
+      <figure class="market-card" aria-label="历史行情对照">
+        <figcaption><strong>历史分时</strong><div class="tickers" role="group" aria-label="选择历史分时标的"><button type="button" data-symbol="NVDA.US" aria-pressed="true">NVDA</button><button type="button" data-symbol="AVGO.US" aria-pressed="false">AVGO</button></div></figcaption>
+        <div class="market-quote"><strong id="market-price"></strong><span id="market-caption" aria-live="polite"></span></div>
+        <div id="market-chart"><a href="index.html#/workspace">查看历史行情</a></div>
+      </figure>
+    </div>
+    <section id="workflow" class="about-section" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">复盘 AI 半导体敞口</h2>
       <div class="workflow">
-        <article>
-          <h3>查看敞口</h3>
-          <p>在示例组合里核对持仓权重、集中度和触发的提醒。以 NVDA 与 AVGO 为例，识别两只股票共同带来的 AI 半导体敞口。</p>
-          <a href="index.html#/portfolio">查看示例组合 <span aria-hidden="true">→</span></a>
-        </article>
-        <article>
-          <h3>核验标的</h3>
-          <p>切换日线、周线和横向对比，再结合研究报告与事件样例，复核投资逻辑中的前提。</p>
-          <a href="index.html#/workspace">打开行情工作台 <span aria-hidden="true">→</span></a>
-        </article>
-        <article>
-          <h3>回放分析</h3>
-          <p>用副驾驶复现组合复盘或数据缺口场景，查看预设的分析结果、工具记录和证据来源。</p>
-          <a href="mobile.html#/copilot">打开 Agent 回放 <span aria-hidden="true">→</span></a>
-        </article>
+        <article><i data-icon="briefcase" aria-hidden="true"></i><h3>看组合有多集中</h3><p>在持仓表找到 NVDA 与 AVGO，结合两者权重，判断组合有多少资金暴露于同一行业。</p><a href="index.html#/portfolio">查看组合持仓 <span aria-hidden="true">→</span></a></article>
+        <article><i data-icon="chart" aria-hidden="true"></i><h3>用披露核对走势</h3><p>切换 1 分钟到 1 小时的 K 线，再看当时已公开的财报和公告，区分价格变化与已知事实。</p><a href="index.html#/workspace">核对行情与披露 <span aria-hidden="true">→</span></a></article>
+        <article><i data-icon="fileText" aria-hidden="true"></i><h3>回看分析依据</h3><p>打开副驾驶的组合复盘，沿工具记录核对引用来源，找出结论里还需要验证的假设。</p><a href="mobile.html#/copilot">查看研究回放 <span aria-hidden="true">→</span></a></article>
       </div>
     </section>
-
-    <section id="architecture" aria-labelledby="architecture-heading">
-      <h2 id="architecture-heading">设计架构</h2>
+    <section id="architecture" class="about-section" aria-labelledby="architecture-heading">
+      <h2 id="architecture-heading">系统设计架构</h2>
+      <p class="section-intro">从桌面工作区提交问题，到报告保留证据，每一层怎样交接。</p>
       <div class="arch-guide" data-architecture-page></div>
     </section>
-
-    <footer>AlphaFolio · fyx</footer>
+    <section id="recovery-case" class="about-section evidence" aria-labelledby="case-title">
+      <div class="case-intro"><span class="case-context">NVDA · 深度研究恢复验收</span><h2 id="case-title">新闻已取回，研究进程中断之后</h2>
+        <p>新闻结果写入检查点后，首次综合被中断。恢复沿用同一个研究任务，读取已保存的证据，从生成报告这一步继续。</p></div>
+      <dl class="case-metrics"><div><dt>新闻取回</dt><dd>1 <small>次</small></dd></div><div><dt>综合尝试</dt><dd>2 <small>次</small></dd></div><div><dt>报告落盘</dt><dd>1 <small>份</small></dd></div></dl>
+      <div class="case-result"><strong>部分交付 <code>partial</code></strong><span>报告引用已保存的新闻，行情、估值等缺失项逐项列出。</span></div>
+    </section>
   </main>
+  <footer class="colophon"><strong>AlphaFolio</strong><span>fyx · 项目介绍与系统架构</span></footer>
+  <script src="intraday-snapshot.js"></script>
+  <script src="views.js"></script>
+  <script src="about.js"></script>
   <script src="architecture.js"></script>
 </body>
 </html>

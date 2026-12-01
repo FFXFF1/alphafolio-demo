@@ -120,7 +120,9 @@
         `- **Yahoo 延迟报价**：**$${activeEq.price.toFixed(2)}**（单日 **${V.fmtPct(activeEq.changePct)}**，1M **${V.fmtPct(activeEq.ret1m)}**，RSI **${activeEq.rsi14}**）。\n` +
         `- **组合持仓联动**：${pos ? `持有 **${pos.qty} 股** @ $${pos.avgCost.toFixed(2)}，权重 **${pos.weightPct.toFixed(1)}%**，浮盈亏 **${V.fmtSignedUsd(pos.pnl)}**。` : '当前演示组合未持有该标的。'}\n` +
         `- 可点击上方场景胶囊查看完整结构化分析。`
-      : `### 数据源边界 (${state.activeSymbol})\n\nYahoo Finance 仅覆盖美股延迟行情，无法获取 \`${state.activeSymbol}\` 实时报价；AlphaFolio 不虚构缺失数据。`;
+      : state.activeSymbol === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol
+        ? `### 腾讯控股历史行情 (${state.activeSymbol})\n\n${window.FOLIO_ISSUER_SNAPSHOT.hkListing.daily.slice(-1)[0].time} 收盘为 **${V.quotePrice(V.watchQuote(market, state.activeSymbol))}**。公司季报与原文可在工作台查看。实时盘口尚未接入。`
+        : `### 数据缺口 (${state.activeSymbol})\n\n尚未收录该标的的行情。`;
 
     state.copilotTurns.push({
       id: 'turn-' + Date.now(),
@@ -146,7 +148,7 @@
     const qFilter = watchSearch.trim().toLowerCase();
     const watchRows = state.watchlist.filter((sym) => {
       if (!qFilter) return true;
-      const item = market.equities[sym];
+      const item = V.watchQuote(market, sym);
       return (sym + ' ' + (item?.name || '') + ' ' + (item?.sectorTag || '')).toLowerCase().includes(qFilter);
     });
     const briefObj = window.FOLIO_COPILOT_SCENARIOS.find((s) => s.id === 'morning-brief')?.modelOutputs['glm-5.3-flash'];
@@ -242,7 +244,7 @@
         </div>
         ${watchRows
           .map((sym) => {
-            const q = market.equities[sym];
+            const q = V.watchQuote(market, sym);
             return `
               <div data-m-open-sym="${V.esc(sym)}" style="display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid var(--border);cursor:pointer;">
                 <div style="min-width:0;">
@@ -250,10 +252,10 @@
                     <strong class="mono">${V.esc(sym)}</strong>
                     ${q && q.rsi14 < 30 ? `<span class="badge neg">RSI ${q.rsi14}</span>` : ''}
                   </div>
-                  <div class="tiny muted" style="max-width:195px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${V.esc(q ? `${q.name} · ${q.sectorTag}` : '腾讯控股 · 需 Longbridge CLI')}</div>
+                  <div class="tiny muted" style="max-width:195px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${V.esc(q ? `${q.name} · ${q.sectorTag}` : '行情未收录')}</div>
                 </div>
                 <div class="tnum" style="text-align:right;">
-                  <div style="font-weight:700;">${q ? V.fmtUsd(q.price) : '—'}</div>
+                  <div style="font-weight:700;">${V.quotePrice(q)}</div>
                   <div class="tiny ${q ? V.chgClass(q.changePct) : 'subtle'}">${q ? V.fmtPct(q.changePct) : '不可用'}</div>
                 </div>
               </div>`;
@@ -271,24 +273,11 @@
           .map((s) => `<button class="pill mono ${s === sym ? 'active' : ''}" data-m-pick-sym="${V.esc(s)}">${V.esc(s)}</button>`).join('')}
       </div>`;
 
-    if (!eq) {
-      return `
-        ${strip}
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:16px;">${V.esc(sym)}</strong>
-            <span class="badge warn">UNSUPPORTED_CAPABILITY</span>
-          </div>
-          <p class="small muted" style="margin:8px 0 12px;">AlphaFolio 的 Yahoo Finance 适配器仅提供美股（<code>.US</code>）延迟行情，不支持港股 <code>0700.HK</code>。在未安装 Longbridge CLI 时严格保持 <code>—</code>，不虚构价格。</p>
-          <div style="display:flex;gap:8px;">
-            <button class="btn sm accent" data-m-run-sc="honest-data-gap">查看缺口说明</button>
-            <button class="btn sm" data-m-pick-sym="NVDA.US">切回 NVDA.US</button>
-          </div>
-        </div>`;
-    }
+    if (sym === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol) return strip + V.renderHkWorkspace(state, market, true);
+    if (!eq) return strip + `<div class="card muted">尚未收录 ${V.esc(sym)} 的历史行情。</div>`;
 
     const pos = portfolio.rows.find((r) => r.symbol === sym);
-    const subTab = ['chart', 'overview', 'financials'].includes(state.workspaceTab) ? state.workspaceTab : 'chart';
+    const subTab = ['chart', 'overview', 'financials', 'news'].includes(state.workspaceTab) ? state.workspaceTab : 'chart';
 
     return `
       ${strip}
@@ -316,19 +305,15 @@
       <div class="seg-bar">
         <button class="seg-btn ${subTab === 'chart' ? 'active' : ''}" data-m-wstab="chart">K 线图表</button>
         <button class="seg-btn ${subTab === 'overview' ? 'active' : ''}" data-m-wstab="overview">持仓与回报</button>
-        <button class="seg-btn ${subTab === 'financials' ? 'active' : ''}" data-m-wstab="financials">财报边界</button>
+        <button class="seg-btn ${subTab === 'financials' ? 'active' : ''}" data-m-wstab="financials">财务报表</button>
+        <button class="seg-btn ${subTab === 'news' ? 'active' : ''}" data-m-wstab="news">新闻</button>
       </div>
 
       ${
         subTab === 'chart'
           ? `<div class="kline-wrap">
-               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                 <div style="display:flex;gap:5px;">
-                   <button class="btn xs" data-m-kblock="5m">5m</button>
-                   <button class="btn xs" data-m-kblock="1h">1h</button>
-                   <button class="btn xs ${state.klinePeriod === '1d' ? 'accent' : ''}" data-m-kp="1d">1D 日线</button>
-                   <button class="btn xs ${state.klinePeriod === '1w' ? 'accent' : ''}" data-m-kp="1w">1W 周线</button>
-                 </div>
+               <div style="display:flex;flex-wrap:wrap;gap:5px;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                 <div style="display:flex;gap:5px;flex-wrap:wrap;">${V.chartPeriodButtons(eq, state.klinePeriod, true)}</div>
                  <label class="tiny muted" style="display:inline-flex;align-items:center;gap:3px;">
                    <input type="checkbox" id="m-ema-chk" ${state.showEma ? 'checked' : ''}/> EMA
                  </label>
@@ -364,13 +349,7 @@
                    <div><span class="tiny subtle">1Y</span><div class="${V.chgClass(eq.ret1y)}" style="font-weight:700;">${V.fmtPct(eq.ret1y)}</div></div>
                  </div>
                </div>`
-            : `<div class="card compact">
-                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                   <strong class="small">财务与估值倍数</strong>
-                   <span class="badge warn">需 Longbridge CLI</span>
-                 </div>
-                 <p class="tiny muted">未安装 Longbridge CLI 时，PE / PB / 自由现金流保持 <code>—</code>，不回退硬编码过期财报。</p>
-               </div>`
+            : V.renderIssuerDisclosure(sym, subTab)
       }
 
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
@@ -542,6 +521,7 @@
 
   function renderSecondaryMobile(route, portfolio) {
     if (route === '/research') {
+      if (state.activeSymbol === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol) return V.renderHkResearch();
       const sym = market.equities[state.activeSymbol] ? state.activeSymbol : 'NVDA.US';
       const repWrap = window.FOLIO_RESEARCH_REPORTS[sym];
       const rep = repWrap?.parsed;
@@ -633,7 +613,7 @@
                 <tr><td style="padding:6px 4px;">1个月</td>${syms.map((s) => `<td style="text-align:right;padding:6px 4px;font-weight:700;" class="${V.chgClass(market.equities[s]?.ret1m)}">${V.fmtPct(market.equities[s]?.ret1m)}</td>`).join('')}</tr>
                 <tr><td style="padding:6px 4px;">3个月</td>${syms.map((s) => `<td style="text-align:right;padding:6px 4px;" class="${V.chgClass(market.equities[s]?.ret3m)}">${V.fmtPct(market.equities[s]?.ret3m)}</td>`).join('')}</tr>
                 <tr><td style="padding:6px 4px;">RSI14</td>${syms.map((s) => `<td style="text-align:right;padding:6px 4px;">${market.equities[s]?.rsi14}</td>`).join('')}</tr>
-                <tr><td style="padding:6px 4px;">PE估值</td>${syms.map(() => `<td style="text-align:right;padding:6px 4px;" class="subtle">—</td>`).join('')}</tr>
+                ${V.renderComparisonFundamentals(syms)}
               </tbody>
             </table>
           </div>
@@ -662,7 +642,7 @@
         </div>
         ${
           activeTask.requires !== 'yahoo'
-            ? `<div class="card compact muted small">需安装 Longbridge CLI 获取估值/财报源，当前如实返回 0 候选。</div>`
+            ? `<div class="card compact muted small">${activeTask.id === 'pe-under-5y' ? '已有带日期的市盈率记录，五年等间隔历史序列不足以计算均值和标准差。' : '已有公司公告与实际业绩，缺少财报发布前的分析师一致预期 EPS。'}</div>`
             : hits
                 .map(
                   (q) => `
@@ -751,7 +731,7 @@
             <button class="btn xs accent" id="m-sync-yahoo-btn">${V.icon('refresh', 11)}<span>测试连接</span></button>
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid var(--border);">
-            <div><div class="small" style="font-weight:600;">Longbridge CLI</div><div class="tiny muted">未安装 · 财报与港股保持不可用标记</div></div>
+            <div><div class="small" style="font-weight:600;">Longbridge CLI</div><div class="tiny muted">未安装 · 美股历史披露可在工作台查看</div></div>
             <span class="badge warn">未安装</span>
           </div>
         </div>
@@ -1005,10 +985,6 @@
       };
     });
 
-    document.querySelectorAll('[data-m-kblock]').forEach((el) => {
-      el.onclick = () => toast(`Yahoo Finance 仅提供 1D/1W 延迟线，${el.dataset.mKblock} 需连接 Longbridge`);
-    });
-
     document.getElementById('m-ema-chk')?.addEventListener('change', (e) => {
       state.showEma = e.target.checked;
       saveState();
@@ -1016,18 +992,18 @@
     });
 
     const kBox = document.getElementById('m-kline-box');
-    if (kBox && market.equities[state.activeSymbol]) {
-      const eq = market.equities[state.activeSymbol];
-      const bars = state.klinePeriod === '1w' ? eq.weekly : eq.daily;
+    const eq = kBox && V.watchQuote(market, state.activeSymbol);
+    if (eq) {
+      const bars = V.chartBars(eq, V.chartPeriod(eq, state.klinePeriod));
       const scrubAtClientX = (clientX) => {
         const svgEl = kBox.querySelector('svg');
         if (!svgEl || !bars?.length) return;
         const rect = svgEl.getBoundingClientRect();
-        const ratio = Math.max(0, Math.min(1, (clientX - rect.left - 8) / Math.max(1, rect.width - 56)));
+        const ratio = Math.max(0, Math.min(1, ((clientX - rect.left) * 820 / Math.max(1, rect.width) - 12) / 746));
         const idx = Math.min(bars.length - 1, Math.max(0, Math.floor(ratio * bars.length)));
         if (state.klineHoverIdx !== idx) {
           state.klineHoverIdx = idx;
-          kBox.innerHTML = V.renderKlineSvg(eq, state.klinePeriod, state.showEma, idx);
+          kBox.innerHTML = V.renderKlineSvg(eq, state.klinePeriod, eq.currency === 'HKD' ? false : state.showEma, idx);
         }
       };
       kBox.addEventListener('pointerdown', (e) => scrubAtClientX(e.clientX));

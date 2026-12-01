@@ -291,8 +291,42 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none"><polyline points="${pts}" stroke="${stroke}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   }
 
+  const intradayCache = new WeakMap();
+
+  function chartPeriod(eq, period) {
+    return period === '1w' && !eq.weekly?.length ? '1d' : period;
+  }
+
+  function chartBars(eq, period) {
+    if (period === '1d') return eq.daily;
+    if (period === '1w') return eq.weekly;
+    const snapshot = window.FOLIO_INTRADAY;
+    const rows = snapshot?.series[eq.symbol]?.[period];
+    if (!Array.isArray(rows)) return [];
+    if (intradayCache.has(rows)) return intradayCache.get(rows);
+    const session = snapshot.sessions[eq.symbol.endsWith('.HK') ? 'HK' : 'US'];
+    const clock = new Intl.DateTimeFormat('en-GB', { timeZone: session.zone, hour: '2-digit', minute: '2-digit' });
+    const ema = {};
+    const bars = rows.map(([timestamp, open, high, low, close, volume]) => {
+      for (const length of [6, 12, 20]) {
+        const key = 'ema' + length;
+        ema[key] = ema[key] === undefined ? close : ema[key] + (close - ema[key]) * 2 / (length + 1);
+      }
+      return { timestamp, time: clock.format(timestamp * 1000), open, high, low, close, volume, ...ema };
+    });
+    intradayCache.set(rows, bars);
+    return bars;
+  }
+
+  function chartPeriodButtons(eq, period, mobile) {
+    const items = [...Object.keys(window.FOLIO_INTRADAY?.series[eq.symbol] || {}), '1d'];
+    if (eq.weekly?.length) items.push('1w');
+    return items.map(key => `<button class="btn xs ${period === key ? 'accent' : ''}" ${mobile ? 'data-m-kp' : 'data-kperiod'}="${key}">${key === '1d' ? '1D 日线' : key === '1w' ? '1W 周线' : key}</button>`).join('');
+  }
+
   function renderKlineSvg(eqItem, period, showEma, hoverIdx) {
-    const bars = period === '1w' ? eqItem.weekly : eqItem.daily;
+    period = chartPeriod(eqItem, period);
+    const bars = chartBars(eqItem, period);
     if (!bars || !bars.length) return '<div class="muted small">暂无 K 线序列</div>';
 
     const W = 820;
@@ -329,7 +363,7 @@
 
     const xOf = (i) => padL + ((i + 0.5) / bars.length) * plotW;
     const yOf = (p) => padT + (1 - (p - minP) / (maxP - minP)) * priceH;
-    const candleW = Math.max(3, Math.min(9, (plotW / bars.length) * 0.66));
+    const candleW = Math.max(1, Math.min(9, (plotW / bars.length) * 0.66));
 
     const gridLines = [];
     for (let g = 0; g <= 4; g++) {
@@ -383,6 +417,15 @@
 
     const activeIdx = hoverIdx !== null && hoverIdx >= 0 && hoverIdx < bars.length ? hoverIdx : bars.length - 1;
     const activeBar = bars[activeIdx];
+    const snapshot = window.FOLIO_INTRADAY;
+    let source = '';
+    if (snapshot?.series[eqItem.symbol]?.[period]) {
+      const session = snapshot.sessions[eqItem.symbol.endsWith('.HK') ? 'HK' : 'US'];
+      const ticker = eqItem.symbol.replace(/\.US$/, '');
+      const interval = period === '1h' ? '60m' : period;
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ticker)}?period1=${session.start}&period2=${session.end}&interval=${interval}`;
+      source = `<p class="tiny muted">${snapshot.date} · ${session.label} · 历史分时 · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Yahoo Finance</a>${showEma ? ' · EMA 从当日首根收盘价起算' : ''}</p>`;
+    }
     const crossHtml =
       hoverIdx !== null && hoverIdx >= 0 && hoverIdx < bars.length
         ? `<line x1="${xOf(hoverIdx).toFixed(1)}" y1="${padT}" x2="${xOf(hoverIdx).toFixed(1)}" y2="${volTop + volH}" stroke="var(--accent)" stroke-dasharray="3,3" stroke-width="1"/>`
@@ -395,7 +438,7 @@
 
     return `
       <div class="kline-ohlc-bar tnum">
-        <strong>${esc(eqItem.symbol)} · ${period.toUpperCase()}</strong>
+        <strong>${esc(eqItem.symbol)} · ${source ? period : period.toUpperCase()}</strong>
         <span>Time: ${esc(activeBar.time)}</span>
         <span>O: ${activeBar.open.toFixed(2)}</span>
         <span>H: ${activeBar.high.toFixed(2)}</span>
@@ -424,7 +467,7 @@
         <text x="${loX}" y="${loY}" text-anchor="middle" font-size="9.5" fill="var(--text-muted)" font-family="var(--font-mono)">L ${bars[loIdx].low.toFixed(2)}</text>
         ${crossHtml}
         ${dateLabels}
-      </svg>`;
+      </svg>${source}`;
   }
 
   function renderCompareCurveSvg(symbols, market) {
@@ -492,11 +535,10 @@
   }
 
   function renderToday(state, market, portfolio) {
-    const eq = market.equities;
     const indices = Object.values(market.indices || {});
     const movers = state.watchlist
-      .filter((s) => eq[s])
-      .map((s) => eq[s])
+      .map((symbol) => watchQuote(market, symbol))
+      .filter(Boolean)
       .sort((a, b) => Math.abs(b.changePct) - Math.abs(a.changePct));
     const gainers = [...movers].filter((m) => m.changePct > 0).sort((a, b) => b.changePct - a.changePct).slice(0, 2);
     const losers = [...movers].filter((m) => m.changePct < 0).sort((a, b) => a.changePct - b.changePct).slice(0, 2);
@@ -653,13 +695,13 @@
               <tr>
                 <td><strong>${esc(m.symbol)}</strong> <span class="tiny muted">${esc(m.name)}</span></td>
                 <td><span class="tiny muted">${esc(m.sectorTag)}</span></td>
-                <td class="right tnum"><strong>${fmtUsd(m.price)}</strong></td>
+                <td class="right tnum"><strong>${quotePrice(m)}</strong></td>
                 <td class="right tnum ${chgClass(m.changePct)}">${fmtPct(m.changePct)}</td>
                 <td class="right tnum ${chgClass(m.ret1m)}">${fmtPct(m.ret1m)}</td>
                 <td class="right tnum">${m.rsi14 !== null ? `<span class="${m.rsi14 < 30 ? 'neg-text' : ''}">${m.rsi14}</span>` : '—'}</td>
                 <td class="right">
                   <button class="btn xs" data-open-sym="${esc(m.symbol)}">K 线</button>
-                  <button class="btn xs" data-research-sym="${esc(m.symbol)}">研究</button>
+                  ${window.FOLIO_RESEARCH_REPORTS[m.symbol] ? `<button class="btn xs" data-research-sym="${esc(m.symbol)}">研究</button>` : ''}
                 </td>
               </tr>`
               )
@@ -765,15 +807,15 @@
           <div class="card-header">
             <div>
               <span class="section-eyebrow">筛选结果 · ${esc(activeTask.name)}</span>
-              <div class="tiny muted" style="margin-top:2px;">命中候选: <strong>${hits.length}</strong> 只</div>
+              <div class="tiny muted" style="margin-top:2px;">${activeTask.requires === 'yahoo' ? `命中候选：<strong>${hits.length}</strong> 只` : '尚未执行'}</div>
             </div>
           </div>
 
           ${
             activeTask.requires !== 'yahoo'
               ? `<div style="padding:22px 14px;text-align:center;background:var(--surface-muted);border-radius:var(--radius-sm);">
-                   <div style="font-weight:650;margin-bottom:6px;">当前连接无法执行该基本面/事件规则 (0 候选)</div>
-                   <div class="small muted">原因：<code>Longbridge CLI is not installed</code>。Yahoo Finance 仅提供美股价格与日/周 K 线，不包含 TTM 市盈率或 EPS Surprise。</div>
+                   <div style="font-weight:650;margin-bottom:6px;">该规则缺少历史输入</div>
+                   <div class="small muted">${activeTask.id === 'pe-under-5y' ? '已有带日期的市盈率记录，五年等间隔历史序列不足以计算均值和标准差。' : '已有公司公告与实际业绩，缺少财报发布前的分析师一致预期 EPS。'}</div>
                  </div>`
               : hits.length === 0
                 ? `<div style="padding:22px 14px;text-align:center;background:var(--surface-muted);border-radius:var(--radius-sm);">
@@ -809,32 +851,145 @@
       </div>`;
   }
 
+  function watchQuote(market, symbol) {
+    if (market.equities[symbol]) return market.equities[symbol];
+    const hk = window.FOLIO_ISSUER_SNAPSHOT?.hkListing;
+    if (!hk || symbol !== hk.symbol) return null;
+    const last = hk.daily[hk.daily.length - 1];
+    const previous = hk.daily[hk.daily.length - 2];
+    return { ...hk, price: last.close, changePct: (last.close / previous.close - 1) * 100, sectorTag: '港股历史行情' };
+  }
+
+  function quotePrice(quote) {
+    if (!quote) return '—';
+    return quote.currency === 'HKD' ? 'HK$' + quote.price.toFixed(2) : fmtUsd(quote.price);
+  }
+
+  function renderHkWorkspace(state, market, mobile = false) {
+    const q = watchQuote(market, state.activeSymbol);
+    const tab = ['financials', 'news'].includes(state.workspaceTab) ? state.workspaceTab : 'chart';
+    const tabs = [['chart', 'K 线'], ['financials', '财务报表'], ['news', '新闻']];
+    const last = q.daily[q.daily.length - 1];
+    const a = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
+    let body;
+    if (tab === 'financials') {
+      const rows = [['营业收入', q.revenue], ['上年同期营业收入', q.priorRevenue], ['毛利', q.grossProfit],
+        ['营业利润', q.operatingProfit], ['归属公司权益持有人的盈利', q.ownersProfit]];
+      body = `<h2>季度损益</h2><table class="issuer-metrics"><caption>截至 ${esc(q.periodEnd)} · IFRS · 亿元人民币</caption>
+        <tbody>${rows.map(([label, value]) => `<tr><th scope="row">${label}</th><td>${(value / 100).toFixed(2)}</td></tr>`).join('')}</tbody></table>
+        <p class="small">稀释每股盈利 · ${q.dilutedEps.toFixed(3)} 元人民币</p>
+        <p class="tiny muted">${esc(q.publicationDate)} · ${a(q.resultsUrl, '腾讯业绩公告')}</p>`;
+    } else if (tab === 'news') {
+      body = `<h2>公司新闻与公告</h2><ul class="issuer-news"><li><div class="tiny muted">${esc(q.publicationDate)} · 港交所披露易</div>
+        ${a(q.resultsUrl, '腾讯公布 2026 年第三季度业绩')}<p class="small">季度营收同比增长 ${((q.revenue / q.priorRevenue - 1) * 100).toFixed(1)}%。</p></li>
+        <li><div class="tiny muted">${esc(q.debtNews.date)} · 港交所披露易</div>${a(q.debtNews.url, q.debtNews.title)}<p class="small">${esc(q.debtNews.summary)}</p></li></ul>`;
+    } else {
+      const period = chartPeriod(q, state.klinePeriod);
+      body = `<h2>历史 K 线 · 港元</h2><div class="hk-tabs">${chartPeriodButtons(q, period, mobile)}</div>
+        <div id="${mobile ? 'm-kline-box' : 'kline-Dynamic-Container'}">${renderKlineSvg(q, period, false, state.klineHoverIdx)}</div>
+        ${period === '1d' ? `<p class="tiny muted">${a(q.historyUrl, 'Yahoo Finance 历史行情')} · ${esc(q.daily[0].time)} 至 ${esc(last.time)}</p>` : ''}`;
+    }
+    return `<section class="card issuer-panel"><header><h2>${esc(q.name)} · ${esc(q.symbol)}</h2>
+      <strong class="tnum">${quotePrice(q)} <small class="${chgClass(q.changePct)}">${fmtPct(q.changePct)}</small></strong></header>
+      <p class="tiny muted">${esc(last.time)} 港股收盘 · 历史快照</p>
+      <nav class="hk-tabs">${tabs.map(([key, label]) => `<button class="btn sm ${key === tab ? 'accent' : ''}" ${mobile ? 'data-m-wstab' : 'data-wstab'}="${key}">${label}</button>`).join('')}</nav>${body}</section>`;
+  }
+
+  function renderHkResearch() {
+    const hk = window.FOLIO_ISSUER_SNAPSHOT.hkListing;
+    return `<section class="card issuer-panel"><h2>腾讯控股 · 公司披露</h2>
+      <p class="small">截至 ${esc(hk.periodEnd)} 的季度营收为 ${(hk.revenue / 100).toFixed(2)} 亿元人民币。
+      当前未收录该标的的 Agent 研究报告。</p>
+      <p class="small"><a href="${esc(hk.resultsUrl)}" target="_blank" rel="noopener noreferrer">查看腾讯季度业绩公告 · ${esc(hk.publicationDate)}</a></p></section>`;
+  }
+
+  function renderComparisonFundamentals(symbols) {
+    const valueRows = [
+      ['市值（亿美元）', 'marketCap'], ['市盈率（TTM）', 'pe'], ['市销率（TTM）', 'ps'],
+      ['季度毛利率', 'margin'], ['财年 ROE', 'roe'],
+    ];
+    function cell(symbol, key) {
+      const issuer = window.FOLIO_ISSUER_SNAPSHOT?.issuers[symbol];
+      if (!issuer) return '<td>—</td>';
+      let value, date, url;
+      if (key === 'margin') {
+        const f = issuer.financials;
+        value = (100 * f.grossProfit / f.revenue).toFixed(2) + '%';
+        date = f.periodEnd;
+        url = f.sources.find(s => s.form === '10-Q')?.url || f.sources[0].url;
+      } else if (key === 'roe') {
+        const r = issuer.annualReturn;
+        value = (200 * r.income / (r.openingEquity + r.closingEquity)).toFixed(2) + '%';
+        date = r.yearEnd;
+        url = r.url;
+      } else {
+        const obs = issuer.valuation[key];
+        value = key === 'marketCap' ? (obs.value / 1e8).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2}) : obs.value.toFixed(2) + '×';
+        date = obs.date;
+        url = issuer.valuation.url;
+      }
+      return `<td class="right tnum disclosure-value">${value}<small><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(date)}</a></small></td>`;
+    }
+    return valueRows.map(([label, key]) => `<tr><th scope="row">${esc(label)}</th>${symbols.map(sym => cell(sym, key)).join('')}</tr>`).join('');
+  }
+
+
+
+  function renderIssuerDisclosure(sym, tab) {
+    const snapshot = window.FOLIO_ISSUER_SNAPSHOT;
+    const issuer = snapshot?.issuers[sym];
+    const isNews = tab === 'news';
+    const title = isNews ? '公司新闻与监管公告' : '财务报表摘要';
+    if (!issuer) {
+      return `<section class="card issuer-panel"><h2>${title}</h2><p class="small muted">尚未收录 ${esc(sym)} 的公开披露。</p></section>`;
+    }
+    const cutoff = snapshot.asOf.slice(0, 16).replace('T', ' ');
+    const header = `<header><h2>${title}</h2><span class="tiny muted">历史快照 · 截至 ${esc(cutoff)} UTC</span></header>`;
+    if (isNews) {
+      return `<section class="card issuer-panel">${header}<ul class="issuer-news">${issuer.news.map(item => `
+        <li><div class="tiny muted">${esc(item.publishedAt.slice(0, 10))} · ${esc(item.kind)} · SEC EDGAR</div>
+          <a href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${esc(item.title)}</a>
+          <p class="small muted">${esc(item.summary)}</p></li>`).join('')}</ul></section>`;
+    }
+
+    const f = issuer.financials;
+    const amount = n => (n / 100).toLocaleString('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const change = f.revenueYearAgo > 0 ? fmtPct((f.revenue / f.revenueYearAgo - 1) * 100) : '—';
+    const fcf = f.operatingCash - f.capitalPurchases - (f.assetPrincipalPayments ?? 0);
+    const row = (label, value) => `<tr><th scope="row">${label}</th><td class="tnum">${value}</td></tr>`;
+    const group = text => `<tr><th colspan="2" class="issuer-period" scope="rowgroup">${esc(text)}</th></tr>`;
+    const sources = f.sources.map(source =>
+      `<a href="${esc(source.url)}" target="_blank" rel="noopener noreferrer">${esc(source.form)} · ${esc(source.publishedAt.slice(0, 10))}</a>`
+    ).join(' / ');
+    return `<section class="card issuer-panel">${header}
+      <table class="issuer-metrics"><caption>金额单位：亿美元</caption>
+        <tbody>${group('季度损益 · 截至 ' + f.periodEnd)}
+          ${row('营业收入', amount(f.revenue))}
+          ${row('上年同期营业收入', amount(f.revenueYearAgo))}
+          ${row('营收同比', change)}
+          ${row('营业利润', amount(f.operatingIncome))}</tbody>
+        <tbody>${group('资产负债表 · ' + f.periodEnd)}
+          ${row('资产总额', amount(f.assets))}</tbody>
+        <tbody>${group('现金流 · ' + f.cashStart + ' 至 ' + f.periodEnd)}
+          ${row('经营活动现金流', amount(f.operatingCash))}
+          ${row('长期资产购置支出', amount(f.capitalPurchases))}
+          ${f.assetPrincipalPayments != null ? row('相关资产本金偿付', amount(f.assetPrincipalPayments)) : ''}
+          ${row('自由现金流（计算值）', amount(fcf))}</tbody>
+      </table>
+      <p class="tiny muted">自由现金流按经营现金流扣除表中所列支出计算。</p>
+      <p class="small issuer-sources">原始披露 · ${sources}</p>
+      <table class="issuer-metrics"><caption>估值按观察日，盈利能力按报告期</caption><tbody>${renderComparisonFundamentals([sym])}</tbody></table>
+      <p class="tiny muted">估值来自 Yahoo Finance 的历史记录。点击日期可查看来源。财年 ROE 按年度净利润除以期初、期末平均股东权益计算。</p></section>`;
+  }
+
+
+
   function renderWorkspace(state, market, portfolio) {
     const sym = state.activeSymbol || 'NVDA.US';
     const eqItem = market.equities[sym];
 
-    if (!eqItem) {
-      return `
-        <div class="card" style="margin-bottom:14px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;">
-                <h1 class="page-title">${esc(sym)}</h1>
-                <span class="badge warn">行情不可用 · Provider Boundary</span>
-              </div>
-              <p class="page-sub">腾讯控股 (HKEX) · 非美股市场标的</p>
-            </div>
-            <button class="btn accent" data-run-scenario="honest-data-gap"><span>在 Copilot 查看缺口说明</span>${icon('arrowRight', 14)}</button>
-          </div>
-          <div style="margin-top:16px;padding:18px;border-radius:var(--radius-sm);background:var(--surface-muted);border:1px dashed var(--border-strong);">
-            <div style="font-weight:650;margin-bottom:6px;">Yahoo Finance 适配器不支持港股/A股行情 (UNSUPPORTED_CAPABILITY)</div>
-            <div class="small muted">AlphaFolio 中的 Yahoo Finance 通道仅提供美股（<code>.US</code>）延迟报价与日/周 K 线。要查看 <code>0700.HK</code> 的实时报价、盘口与财报，请在本机安装并登录 <code>longbridge auth login</code>。在未连接数据源时，AlphaFolio 严格保持 <code>—</code> 状态，绝不回退虚构价格。</div>
-            <div style="margin-top:12px;">
-              <button class="btn sm primary" data-open-sym="NVDA.US">切回 NVDA.US 美股工作台</button>
-            </div>
-          </div>
-        </div>`;
-    }
+    if (sym === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol) return renderHkWorkspace(state, market);
+    if (!eqItem) return `<div class="card muted">尚未收录 ${esc(sym)} 的历史行情。</div>`;
 
     const pos = portfolio.rows.find((r) => r.symbol === sym);
     const rep = window.FOLIO_RESEARCH_REPORTS[sym]?.parsed;
@@ -845,12 +1000,7 @@
         <div class="kline-wrap">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
             <div style="display:flex;gap:4px;align-items:center;">
-              <button class="btn xs" data-kperiod-blocked="1m" title="需连接 Longbridge">1m</button>
-              <button class="btn xs" data-kperiod-blocked="5m" title="需连接 Longbridge">5m</button>
-              <button class="btn xs" data-kperiod-blocked="15m" title="需连接 Longbridge">15m</button>
-              <button class="btn xs" data-kperiod-blocked="1h" title="需连接 Longbridge">1h</button>
-              <button class="btn xs ${state.klinePeriod === '1d' ? 'accent' : ''}" data-kperiod="1d">1D 日线</button>
-              <button class="btn xs ${state.klinePeriod === '1w' ? 'accent' : ''}" data-kperiod="1w">1W 周线</button>
+              ${chartPeriodButtons(eqItem, state.klinePeriod, false)}
               <label class="tiny muted" style="margin-left:8px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;">
                 <input type="checkbox" id="toggle-ema" ${state.showEma ? 'checked' : ''}/> 叠加 EMA(6,12,20)
               </label>
@@ -897,36 +1047,8 @@
             ${rep ? `<div class="small muted" style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);"><strong>研究结论 (${esc(rep.stance)} · ${rep.confidence}%)：</strong>${esc(rep.headline)}</div>` : ''}
           </div>
         </div>`;
-    } else if (state.workspaceTab === 'financials') {
-      tabBody = `
-        <div class="card">
-          <div class="card-header">
-            <span class="section-eyebrow">财务报表与估值倍数 (Financials & Valuation)</span>
-            <span class="badge warn">能力不可用 · Longbridge CLI 未安装</span>
-          </div>
-          <p class="small muted">AlphaFolio 状态契约规定：估值倍数（PE / PB / EV-EBITDA）与三大财务报表依赖 Longbridge 或已配置的付费数据源；在仅启用 Yahoo Finance 免费 chart 接口时明确标为 <code>—</code>，不展示过期或硬编码财报。</p>
-          <table class="data-table" style="margin-top:10px;">
-            <thead><tr><th>指标项</th><th class="right">当前值</th><th class="right">5年均值</th><th>状态说明</th></tr></thead>
-            <tbody>
-              <tr><td>市盈率 (TTM P/E)</td><td class="right tnum">—</td><td class="right tnum">—</td><td class="tiny muted">需 <code>fundamentals.valuation</code> (Longbridge)</td></tr>
-              <tr><td>市销率 (P/S)</td><td class="right tnum">—</td><td class="right tnum">—</td><td class="tiny muted">需 <code>fundamentals.valuation</code> (Longbridge)</td></tr>
-              <tr><td>单季营收同比增速</td><td class="right tnum">—</td><td class="right tnum">—</td><td class="tiny muted">需 <code>fundamentals.financials</code> (Longbridge)</td></tr>
-              <tr><td>自由现金流 (FCF)</td><td class="right tnum">—</td><td class="right tnum">—</td><td class="tiny muted">需 <code>fundamentals.financials</code> (Longbridge)</td></tr>
-            </tbody>
-          </table>
-        </div>`;
     } else {
-      tabBody = `
-        <div class="card">
-          <div class="card-header">
-            <span class="section-eyebrow">个股实时新闻与监管公告 (News & SEC Filings)</span>
-            <span class="badge warn">Longbridge CLI 未安装</span>
-          </div>
-          <div style="padding:18px;background:var(--surface-muted);border-radius:var(--radius-sm);">
-            <div style="font-weight:650;margin-bottom:4px;">新闻流能力 <code>content.news</code> 未就绪</div>
-            <div class="small muted">新闻数据源当前不可用。可以前往「事件」查看研究日历样例，或在「研究」中回放基于量价证据的报告。</div>
-          </div>
-        </div>`;
+      tabBody = renderIssuerDisclosure(sym, state.workspaceTab);
     }
 
     return `
@@ -1115,10 +1237,6 @@
       { label: 'RSI(14) 强弱', fn: (q) => (q.rsi14 < 30 ? `<strong class="neg-text">${q.rsi14} (超卖)</strong>` : String(q.rsi14)) },
       { label: 'SMA20 / SMA50', fn: (q) => `$${q.sma20} / $${q.sma50}` },
       { label: '20 日成交量比', fn: (q) => `${q.volumeRatio}x` },
-      { label: '市值 (Market Cap)', fn: () => '<span class="subtle">—</span>' },
-      { label: '市盈率 (TTM P/E)', fn: () => '<span class="subtle">—</span>' },
-      { label: '毛利率 / ROE', fn: () => '<span class="subtle">—</span>' },
-      { label: '分析师目标价均值', fn: () => '<span class="subtle">—</span>' },
     ];
 
     return `
@@ -1126,7 +1244,7 @@
         <div>
           <span class="section-eyebrow">对比工作台 (2–4 只标的)</span>
           <h1 class="page-title">对比标的 (${syms.length})</h1>
-          <p class="page-sub">当对比工作台处于焦点时，Agent 上下文自动携带当前对比组。未接入 Longbridge 的估值字段保持「—」。</p>
+          <p class="page-sub">市值与估值标注历史观察日，毛利率和 ROE 标注报告期。点击日期查看来源。</p>
         </div>
         <button class="btn primary" data-run-scenario="compare-four">${icon('bot', 14)}<span>让 Agent 横评对比组</span></button>
       </div>
@@ -1175,12 +1293,17 @@
               </tr>`
               )
               .join('')}
+            ${renderComparisonFundamentals(syms)}
           </tbody>
         </table>
-      </div>`;
+      </div>
+      <p class="tiny muted">分析师目标价均值缺少该时点的一致预期记录。</p>`;
   }
 
   function renderResearch(state, market) {
+    if (state.activeSymbol === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol) {
+      return renderHkResearch();
+    }
     const sym = market.equities[state.activeSymbol] ? state.activeSymbol : 'NVDA.US';
     const eqItem = market.equities[sym];
     const repWrap = window.FOLIO_RESEARCH_REPORTS[sym];
@@ -1748,6 +1871,15 @@
     computePortfolio,
     evaluateAlerts,
     renderKlineSvg,
+    chartBars,
+    chartPeriod,
+    chartPeriodButtons,
+    renderIssuerDisclosure,
+    renderComparisonFundamentals,
+    renderHkWorkspace,
+    renderHkResearch,
+    watchQuote,
+    quotePrice,
     render,
   };
 })();

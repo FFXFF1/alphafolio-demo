@@ -3,59 +3,75 @@
 (() => {
   const seenKey = 'alphafolio_architecture_seen_v1';
   const modules = {
+    research: { title: '深度研究编排', meta: 'Planner · Checkpoint', detail: 'Planner 拆分研究步骤，检查点保存计划、已完成的结果与仍在执行的调用。中断后复用已落盘的结果，从尚未完成的步骤恢复。' },
     workbench: { title: '研究工作区', meta: '行情 · 组合 · 报告', detail: '当前工作区的页面、标的和组合进入本轮提问上下文。研究报告可以沉淀证据，并用于后续投资逻辑复盘。' },
     electron: { title: 'Electron 进程隔离', meta: 'IPC · CredentialStore', detail: '渲染进程从预加载层调用白名单 IPC。凭证由主进程管理，在系统支持时通过 safeStorage 加密。' },
-    run: { title: '会话与执行', meta: 'SessionManager · RunManager', detail: 'Session 保存多轮对话，Run 记录一次执行。开始前预占执行权，终态落库并将会话恢复至 idle 后再释放。' },
-    pi: { title: 'Pi 运行时', meta: 'PiRuntimeAdapter · JSONL', detail: '一个 Pi 子进程通过 JSONL 进行通信，各会话使用独立文件。可选扩展故障时，适配器可以用核心扩展重试。' },
-    skills: { title: '研究技能', meta: 'SkillHub', detail: '运行时先提供技能索引，再按需读取策略资料。能力注册表给出依赖状态，供工作台判断技能是否就绪。' },
+    run: { title: 'Session / Run 执行控制', meta: 'RunManager', detail: 'Session 保存多轮对话，Run 记录一次执行。开始前预占执行权，终态落库并将会话恢复至 idle 后再释放。' },
+    pi: { title: '会话切换与扩展恢复', meta: 'PiRuntimeAdapter', detail: '一个 Pi 子进程通过 JSONL 进行通信，各会话使用独立文件。可选扩展故障时，适配器可以用核心扩展重试。' },
+    skills: { title: '投研策略渐进加载', meta: 'SkillHub V2', detail: '运行时先提供技能索引，再按需读取策略资料。能力注册表给出依赖状态，供工作台判断技能是否就绪。' },
     privacy: { title: '持仓输出脱敏', meta: 'wrapToolsWithPrivacy', detail: '在 minimal 或 standard 隐私级别，工具在返回结果前裁剪明细并保留摘要。原有取消信号继续传给工具。' },
     capabilities: { title: '只读能力契约', meta: 'Capability Registry', detail: '行情、组合与研究能力共用一套标识和契约。工具注册、界面可用性和技能依赖由同一份能力信息驱动。' },
     router: { title: '主备路由', meta: 'ProviderRouter', detail: '按能力和配置选择提供方。备用结果保留实际来源与新鲜度，数据缺口随结果返回。收到取消信号时退出路由。' },
     trace: { title: '执行证据', meta: 'projectTrace', detail: '把运行和工具事件投影成只读时间线，保留实际状态与来源，供界面和评测读取。' },
-    eval: { title: '评测与回归', meta: 'Eval · PR Smoke', detail: '用断言检查来源、新鲜度和失败恢复，再用 Judge 检查回答。Judge 自身失败单独记录为 judge_error。' },
+    rules: { title: '确定性断言', meta: 'Deterministic Evaluators', detail: '规则读取工具记录，核对参数、数据来源、新鲜度和失败恢复情况，给出可以复查的评价结果。' },
+    judge: { title: '语义评测', meta: 'LLM Judge', detail: '配置评测模型后，Judge 按用例检查研究回答。评测模型自身异常时记录 judge_error，保留原始运行记录。' },
+    eval: { title: '回归门禁', meta: 'Eval · PR Smoke', detail: '聚合用例结果并与基线比较，用回归门禁检查改动后的研究质量。可以从失败用例回看原始执行记录。' },
+  };
+  const responsibilities = {
+    workbench: '从行情、持仓与报告发起研究', research: '冻结取证计划，保存步骤结果', electron: '白名单 IPC 与本机凭据存储',
+    run: 'Session 保存对话，Run 记录单次执行', pi: '按会话切换 JSONL，隔离上下文', skills: '先读技能索引，再载入策略资料',
+    privacy: '按隐私级别裁剪持仓明细', capabilities: '统一工具输入、可用性与依赖', router: '按能力切换数据源，标记时效',
+    trace: '只读事件投影', rules: '来源、时效与恢复', judge: '可选 · 异常单独记录', eval: '用例结果与基线对照',
+  };
+  const guarantees = {
+    run: '预占单活跃锁，终态落库后释放', pi: '可选扩展故障时，用核心扩展重试', skills: '检查技能依赖与可读路径',
+    privacy: '取消信号透传至底层工具', router: '将实际来源写入结果',
   };
   const bands = [
-    { title: '桌面工作台', tone: 'slate', nodes: ['workbench', 'electron'], bridge: '白名单 IPC · 工作区上下文' },
-    { title: 'Agent 运行内核', tone: 'main', nodes: ['run', 'pi', 'skills'], bridge: '只读工具调用' },
-    { title: '能力与数据源', tone: 'indigo', nodes: ['privacy', 'capabilities', 'router'], bridge: '运行事件与来源记录' },
-    { title: '执行证据与回归', tone: 'trace', nodes: ['trace', 'eval'] },
+    { title: '桌面研究工作区', technical: 'Desktop shell', tone: 'slate', nodes: ['workbench', 'research', 'electron'], bridge: '当前标的与持仓上下文经 IPC 进入内核' },
+    { title: 'Agent 运行内核', technical: 'Execution kernel', tone: 'main', nodes: ['run', 'pi', 'skills'], links: ['调度', '加载'], bridge: '代码级隐私边界 · 持仓明细在工具层脱敏' },
+    { title: '隐私与数据路由', technical: 'Privacy &amp; providers', tone: 'indigo', nodes: ['privacy', 'capabilities', 'router'], links: [null, '选源'], bridge: '运行事件与数据来源进入 Trace' },
+    { title: '证据追踪与回归', technical: 'Trace &amp; evaluation', tone: 'trace', nodes: ['trace', 'rules', 'judge', 'eval'], links: ['', '', ''] },
   ];
   const states = {
     ready: { title: '工作区就绪', meta: 'idle · 收集标的与任务', detail: '从工作区提交研究请求，携带当前标的和所选会话的上下文。', tone: 'slate' },
     reserve: { title: '预占执行权', meta: '单活跃 Run · 切换会话', detail: 'RunManager 在启动前预占执行权，Pi 切换到该会话对应的 JSONL 文件。', tone: 'main' },
     running: { title: '执行研究工具', meta: 'running · 按能力取数', detail: 'Pi 发起工具调用，路由器选择数据源，组合工具按隐私级别处理返回结果。', tone: 'main' },
-    completed: { title: '已完成', meta: 'completed · 报告与证据', detail: '保存回答和引用证据。少量能力失败时，仍可交付部分研究结果，并标记缺少的字段。', tone: 'trace' },
+    completed: { title: '完整交付', status: 'completed', meta: '保存报告与引用', detail: '本轮所需证据已齐备。保存研究报告、引用与实际取数来源，供后续复盘。', tone: 'trace' },
     extension: { title: '核心扩展重试', meta: '可选扩展异常', detail: '移除出错的可选扩展，使用核心扩展重新尝试，再回到运行路径。', tone: 'recovery' },
     fallback: { title: '备源取数', meta: '主源失败或超时', detail: '在当前能力的候选链查询备源，保留实际来源。可交付部分转入报告，无法完成的任务进入失败终态。', tone: 'recovery' },
-    failed: { title: '执行失败', meta: 'failed · 保存错误', detail: '运行时故障和不可恢复的任务会落库为 failed。后续可查看错误与已产生的事件。', tone: 'stop' },
-    cancelled: { title: '已取消', meta: 'cancelled · 中断调用', detail: '用户停止或预算触发取消时，信号中断当前工具与数据源。运行保存部分文本与停止原因，释放执行权。', tone: 'stop' },
-    trace: { title: '归档与追踪', meta: 'Trace 投影 · 评测输入', detail: '将完成、失败和取消的运行归档，形成供界面和评测读取的事件视图。', tone: 'trace' },
+    failed: { title: '执行失败', status: 'failed', meta: '保留错误与工具记录', detail: '运行时故障和不可恢复的任务会落库为 failed。后续可查看错误与已产生的事件。', tone: 'stop' },
+    partial: { title: '部分交付', status: 'partial', meta: '保留证据，列出缺失字段', detail: '已有证据可以支持部分结论。报告保留成功步骤的来源，逐项标注缺失数据。深度研究恢复验收中，已取回的新闻就这样进入了最终报告。', tone: 'recovery' },
+    cancelled: { title: '已取消', status: 'cancelled', meta: '中断调用，释放执行权', detail: '用户停止或预算触发取消时，当前调用接收取消信号，主备路由一并停止。保存已有文本与停止原因后释放执行权。', tone: 'stop' },
+    trace: { title: '归档与追踪', meta: 'Trace 投影 · 评测输入', detail: '将报告、缺口、失败或取消事件按运行归档，形成供界面和评测读取的时间线。', tone: 'trace' },
   };
   const edges = [
-    { from: ['ready', 'right'], to: ['reserve', 'left'], tone: 'main', modes: ['main', 'recovery', 'stop'] },
-    { from: ['reserve', 'right'], to: ['running', 'left'], tone: 'main', modes: ['main', 'recovery', 'stop'] },
-    { from: ['running', 'right'], to: ['completed', 'left'], tone: 'trace', modes: ['main'] },
+    { from: ['ready', 'right'], to: ['reserve', 'left'], tone: 'main', label: '提交', modes: ['main', 'recovery', 'stop'] },
+    { from: ['reserve', 'right'], to: ['running', 'left'], tone: 'main', label: '调度', modes: ['main', 'recovery', 'stop'] },
+    { from: ['running', 'right'], to: ['completed', 'left'], tone: 'trace', label: '齐备', modes: ['main'] },
     { from: ['reserve', 'bottom'], to: ['extension', 'top'], tone: 'recovery', label: '扩展异常', modes: ['recovery'] },
     { from: ['extension', 'top', 0.81], to: ['running', 'bottom', 0.22], bend: 'row', tone: 'recovery', modes: ['recovery'] },
     { from: ['running', 'bottom', 0.65], to: ['fallback', 'top', 0.65], tone: 'recovery', label: '主源失败', labelSide: 'left', modes: ['recovery'] },
     { from: ['fallback', 'top', 0.87], to: ['completed', 'bottom', 0.18], bend: 'row', tone: 'recovery', modes: ['recovery'] },
     { from: ['fallback', 'right'], to: ['failed', 'left'], tone: 'recovery', modes: ['recovery'] },
+    { from: ['fallback', 'bottom'], to: ['partial', 'top'], tone: 'recovery', label: '仍缺字段', modes: ['recovery'] },
+    { from: ['partial', 'right'], to: ['trace', 'left'], tone: 'trace', modes: ['recovery'] },
     { from: ['running', 'left', 0.76], to: ['cancelled', 'right'], bend: 'column', tone: 'stop', modes: ['stop'] },
     { from: ['completed', 'right'], to: ['trace', 'right'], bend: 'outer', tone: 'trace', modes: ['main', 'recovery'] },
     { from: ['failed', 'bottom'], to: ['trace', 'top'], tone: 'stop', label: '保留错误', modes: ['recovery'] },
-    { from: ['cancelled', 'right', 0.76], to: ['trace', 'left', 0.76], tone: 'stop', modes: ['stop'] },
+    { from: ['cancelled', 'bottom'], to: ['trace', 'bottom'], bend: 'bottom', tone: 'stop', modes: ['stop'] },
   ];
   const filters = [
     { id: 'all', label: '全部路径', selection: 'running' },
-    { id: 'main', label: '主链', selection: 'running' },
-    { id: 'recovery', label: '降级', selection: 'fallback' },
-    { id: 'stop', label: '取消', selection: 'cancelled' },
+    { id: 'main', label: '正常执行', selection: 'running' },
+    { id: 'recovery', label: '降级与缺口', selection: 'partial' },
+    { id: 'stop', label: '取消任务', selection: 'cancelled' },
   ];
   const highlights = [
-    { target: 'privacy', tone: 'main', title: '持仓明细在工具层裁剪', need: '组合工具需要返回账户信息，后续模型只需要本轮相关的证据。', solution: '在工具结果交给模型前按隐私级别裁剪明细，把摘要和取消信号继续往下传。' },
-    { target: 'router', tone: 'indigo', title: '数据来源跟着结果走', need: '只用一个提供方容易遇到缺字段、不可用或超时。', solution: '按能力切换到可用备源，将实际来源、新鲜度和缺口一起传给研究报告。' },
-    { target: 'run', tone: 'recovery', title: '长任务具备明确终态', need: '扩展出错或用户停止时，界面需要知道这一轮结束在什么状态。', solution: '用单活跃 Run 管住执行，分别落库完成、失败和取消。可选扩展故障时尝试核心扩展。' },
-    { target: 'trace', tone: 'trace', title: '执行事实独立于评测', need: '需要分辨研究结论有问题，还是评测模型自身的返回有问题。', solution: '先投影执行事件，再跑规则与 Judge。Judge 异常单独记录，保留可回归的执行证据。' },
+    { target: 'privacy', tone: 'main', icon: 'shield', title: '持仓明细在工具层裁剪', need: '分析组合集中度时，模型只需要相关的敞口摘要。', solution: '工具按隐私级别裁剪账户字段，再向模型返回结果。', check: '在隐私模式下核对工具返回的持仓字段。' },
+    { target: 'router', tone: 'indigo', icon: 'gitCompare', title: '切换备源后仍能追溯', need: '主源超时时，引用容易沿用原来的来源名称。', solution: '路由器把实际提供方、取数时间和新鲜度随结果传给报告。', check: '核对备源结果的提供方与时间戳。' },
+    { target: 'run', tone: 'recovery', icon: 'clock', title: '每次执行都有明确终态', need: '用户停止任务后，会话可能仍显示执行中。', solution: 'Run 保存终态和停止原因，再释放执行权。', check: '取消后核对运行记录和会话的 idle 状态。' },
+    { target: 'trace', tone: 'trace', icon: 'scales', title: '执行记录与评测结果分开保存', need: '评测模型报错时，仍要能还原原始研究过程。', solution: '先投影工具事件，再运行断言和可选的语义评测。', check: 'Judge 异常标为 judge_error，原始 Trace 仍可查。' },
   ];
   const tabs = [
     ['overview', '架构全景'],
@@ -63,12 +79,17 @@
     ['highlights', '核心架构亮点'],
   ];
 
-  function node(id, entry, tone, isState = false) {
+  function node(id, entry, tone, isState = false, linkLabel) {
     const area = isState ? ' style="grid-area:' + id + '"' : '';
+    const guard = !isState && guarantees[id];
     return '<div class="arch-cell" data-arch-cell="' + id + '" data-tone="' + tone + '"' + area + '>' +
       '<button type="button" class="arch-node" data-arch-node="' + id + '" aria-pressed="false">' +
-      '<strong>' + entry.title + '</strong><span>' + entry.meta + '</span></button>' +
-      '<p class="arch-inline">' + entry.detail + '</p></div>';
+      (isState ? '' : '<small>' + entry.meta + '</small>') +
+      (entry.status ? '<code class="arch-state-status">' + entry.status + '</code>' : '') +
+      '<strong>' + entry.title + '</strong><span>' + (isState ? entry.meta : responsibilities[id]) + '</span>' +
+      (guard ? '<em>' + guard + '</em>' : '') + '</button>' +
+      '<p class="arch-inline">' + entry.detail + '</p>' +
+      (linkLabel == null ? '' : '<i class="arch-wire" aria-hidden="true"><b>' + linkLabel + '</b></i>') + '</div>';
   }
 
   function inspector() {
@@ -77,12 +98,13 @@
   }
 
   function overview() {
-    return '<div class="arch-map" aria-label="AlphaFolio 架构图">' +
-      bands.map(({ title, tone, nodes, bridge }) => (
-        '<div class="arch-band" data-tone="' + tone + '"><h3>' + title + '</h3><div class="arch-row">' +
-        nodes.map((id) => node(id, modules[id], tone)).join('<span class="arch-link" aria-hidden="true"></span>') +
+    return '<div class="arch-map" role="group" aria-label="AlphaFolio 架构图">' +
+      bands.map(({ title, technical, tone, nodes, links, bridge }, level) => (
+        '<div class="arch-band" data-tone="' + tone + '"><h3><span class="arch-level">0' + (level + 1) + '</span>' +
+        title + ' <small lang="en">' + technical + '</small></h3><div class="arch-row">' +
+        nodes.map((id, i) => node(id, modules[id], tone, false, links?.[i])).join('') +
         '</div></div>' +
-        (bridge ? '<div class="arch-bridge"><span>' + bridge + '</span></div>' : '')
+        (bridge ? '<div class="arch-bridge" data-from="' + tone + '"><i aria-hidden="true"></i><span>' + bridge + '</span><i aria-hidden="true"></i></div>' : '')
       )).join('') + '</div>' + inspector();
   }
 
@@ -101,8 +123,7 @@
       filters.map(({ id, label }) => (
         '<button type="button" data-arch-path="' + id + '" aria-pressed="' + (id === 'all') + '">' + label + '</button>'
       )).join('') +
-      '</div><div class="arch-legend" aria-label="状态图例"><span data-tone="main">执行</span><span data-tone="recovery">降级</span><span data-tone="stop">终止</span><span data-tone="trace">产出与归档</span></div></div>' +
-      '<div class="arch-state-graph" aria-label="研究任务状态转换图" data-mode="all">' +
+      '</div></div><div class="arch-state-board"><div class="arch-state-graph" aria-label="研究任务状态转换图" data-mode="all">' +
       '<svg class="arch-edges" aria-hidden="true" focusable="false"><defs>' + markers + '</defs>' + lines + '</svg>' +
       '<div class="arch-state-grid">' + Object.entries(states).map(([id, entry]) => {
         const rowLabel = {
@@ -112,14 +133,18 @@
           trace: '<p class="arch-phone-label" data-group="report">终态落库</p>',
         }[id] || '';
         return rowLabel + node(id, entry, entry.tone, true);
-      }).join('') + '</div></div>' + inspector();
+      }).join('') + '</div></div><div class="arch-legend" aria-label="状态图例"><span data-tone="main">执行</span><span data-tone="recovery">降级与缺口</span><span data-tone="stop">失败或取消</span><span data-tone="trace">交付与归档</span></div></div>' + inspector();
   }
 
   function highlightCards() {
-    return '<div class="arch-highlights">' + highlights.map(({ target, tone, title, need, solution }) => (
-      '<section class="arch-highlight-card" data-tone="' + tone + '"><h3>' + title + '</h3>' +
+    return '<div class="arch-proof" data-tone="main"><div class="arch-proof-copy"><span>NVDA · Checkpoint 恢复验收</span><h3>中断后，从报告综合步骤继续</h3>' +
+      '<p>重启后复用已保存的新闻，报告标注缺失字段。</p><a href="about.html#recovery-case">查看恢复案例 <span aria-hidden="true">↗</span></a></div>' +
+      '<dl class="arch-proof-counts"><div><dt>新闻取回</dt><dd>1<small>次</small></dd></div><div><dt>综合尝试</dt><dd>2<small>次</small></dd></div><div><dt>报告落盘</dt><dd>1<small>份</small></dd></div></dl></div>' +
+      '<div class="arch-highlights">' + highlights.map(({ target, tone, icon, title, need, solution, check }) => (
+      '<section class="arch-highlight-card" data-tone="' + tone + '"><div class="arch-card-top"><i aria-hidden="true">' + window.FolioViews.icon(icon, 17) + '</i><code>' + modules[target].meta + '</code></div><h3>' + title + '</h3>' +
       '<dl><div><dt>难点</dt><dd>' + need + '</dd></div><div><dt>实现</dt><dd>' + solution + '</dd></div></dl>' +
-      '<button type="button" class="arch-module-link" data-arch-jump="' + target + '">查看 ' + modules[target].meta + '<span aria-hidden="true">↗</span></button></section>'
+      '<div class="arch-check"><strong>核验点</strong><p>' + check + '</p></div>' +
+      '<button type="button" class="arch-module-link" data-arch-jump="' + target + '" aria-label="在全景图定位' + modules[target].title + '">在全景图定位<span aria-hidden="true">→</span></button></section>'
     )).join('') + '</div>';
   }
 
@@ -149,6 +174,8 @@
       if (bend === 'row') {
         const middle = (y1 + y2) / 2;
         route = 'V' + middle + ' H' + x2 + ' V' + y2;
+      } else if (bend === 'bottom') {
+        route = 'V' + (bounds.height - 8) + ' H' + x2 + ' V' + y2;
       } else if (bend === 'column' || bend === 'outer') {
         const middle = bend === 'outer' ? bounds.width - 6 : x1 - 8;
         route = 'H' + middle + ' V' + y2 + ' H' + x2;
@@ -156,10 +183,11 @@
       path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' ' + route);
       const label = transition.querySelector('text');
       if (label) {
+        const horizontal = from[1] === 'right' && to[1] === 'left';
         const left = labelSide === 'left';
-        label.setAttribute('text-anchor', left ? 'end' : 'start');
-        label.setAttribute('x', x1 + (left ? -7 : 7));
-        label.setAttribute('y', (y1 + y2) / 2 + 3);
+        label.setAttribute('text-anchor', horizontal ? 'middle' : (left ? 'end' : 'start'));
+        label.setAttribute('x', horizontal ? (x1 + x2) / 2 : x1 + (left ? -7 : 7));
+        label.setAttribute('y', (y1 + y2) / 2 + (horizontal ? -6 : 3));
       }
     });
   }
@@ -192,6 +220,8 @@
         host.querySelector('#' + button.getAttribute('aria-controls')).hidden = !selected;
       });
       hint.hidden = index === 2;
+      const fullPageLink = host.closest('dialog')?.querySelector('.arch-dialog-footer a');
+      if (fullPageLink) fullPageLink.hash = index === 0 ? 'architecture' : 'architecture-' + tabs[index][0];
       host.scrollTop = 0;
       if (focus) tabButtons[index].focus();
     }
@@ -203,7 +233,7 @@
       const detail = panel.querySelector('.arch-inspector');
       detail.dataset.tone = panel.querySelector('[data-arch-cell="' + id + '"]').dataset.tone;
       detail.querySelector('h3').textContent = entry.title;
-      detail.querySelector('.arch-inspector-title span').textContent = entry.meta;
+      detail.querySelector('.arch-inspector-title span').textContent = entry.status || entry.meta;
       detail.querySelector('p').textContent = entry.detail;
     }
 
@@ -256,8 +286,19 @@
         overviewPanel.querySelector('[data-arch-node="' + id + '"]').focus();
       }
     });
-    select(overviewPanel, 'privacy', modules);
+    select(overviewPanel, 'run', modules);
     filter('all');
+    if (host.hasAttribute('data-architecture-page')) {
+      function followAnchor() {
+        const match = tabs.findIndex(([id]) => location.hash === '#architecture-' + id);
+        if (match >= 0) {
+          activate(match);
+          host.closest('section').scrollIntoView();
+        }
+      }
+      followAnchor();
+      window.addEventListener('hashchange', followAnchor);
+    }
   }
 
   const detailPage = document.querySelector('[data-architecture-page]');
@@ -271,7 +312,7 @@
     '<div class="arch-dialog-shell">',
     '<header class="arch-dialog-header">',
     '<img src="brand.svg" width="38" height="38" alt="" />',
-    '<div><h2 id="arch-dialog-title" tabindex="-1" autofocus>AlphaFolio 架构导览</h2><p>美股投研工作台的桌面系统设计</p></div>',
+    '<div><h2 id="arch-dialog-title" tabindex="-1" autofocus>AlphaFolio 架构导览</h2><p>一次研究任务如何取数、恢复并生成带证据的报告</p></div>',
     '<button class="arch-close" type="button" data-architecture-close aria-label="关闭架构导览">×</button>',
     '</header><div class="arch-guide"></div>',
     '<footer class="arch-dialog-footer">',

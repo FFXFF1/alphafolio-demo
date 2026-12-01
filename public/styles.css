@@ -917,3 +917,20 @@ a { color: inherit; text-decoration: none; }
   .sidebar .watchlist-section { display: none; }
   .grid-2, .grid-3, .grid-4, .quad-grid { grid-template-columns: 1fr; }
 }
+@media (max-width: 700px) {
+  .shell {
+    display: grid;
+    grid-template-columns: 62px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .sidebar { grid-row: 1 / 3; }
+  .center-col { min-height: 0; }
+  .copilot-pane {
+    grid-column: 2;
+    width: 100%;
+    height: min(32dvh, 250px);
+    border: 0;
+    border-top: 1px solid var(--border);
+  }
+  .copilot-pane.closed { display: none; }
+}

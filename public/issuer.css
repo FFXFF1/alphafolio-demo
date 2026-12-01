@@ -1,0 +1,25 @@
+.issuer-panel header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.issuer-panel h2 { margin: 0; font-size: 1rem; }
+.issuer-panel p { margin: 8px 0 0; }
+.issuer-panel a { color: var(--accent); text-underline-offset: 3px; }
+.issuer-metrics { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+.issuer-metrics caption { padding: 9px 0 4px; text-align: right; color: var(--text-muted); font-size: 0.75rem; }
+.issuer-metrics th, .issuer-metrics td { padding: 5px 10px; border-bottom: 1px solid var(--border); }
+.issuer-metrics th { text-align: left; font-weight: 450; }
+.issuer-metrics td { text-align: right; font-variant-numeric: tabular-nums; }
+.issuer-metrics .issuer-period { background: var(--surface-muted); font-size: 0.8rem; font-weight: 650; }
+.issuer-news { margin: 10px 0 0; padding: 0; list-style: none; }
+.issuer-news li { padding: 12px 0; border-top: 1px solid var(--border); }
+.issuer-news li:last-child { padding-bottom: 0; }
+.issuer-news a { display: inline-block; margin-top: 4px; font-weight: 650; }
+.issuer-news p { margin-top: 4px; }
+.hk-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 14px 0; }
+.disclosure-value { padding: 5px 4px; text-align: right; }
+.disclosure-value small { display: block; white-space: nowrap; font-size: 0.7rem; }
+.disclosure-value a { color: var(--text-muted); text-decoration: underline; text-underline-offset: 2px; }

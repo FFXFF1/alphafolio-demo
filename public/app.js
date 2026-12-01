@@ -78,7 +78,7 @@
         type: 'sym',
         val: q.symbol,
       })),
-      { title: '0700.HK · 腾讯控股 (非美股数据源边界)', sub: 'ProviderRouter 状态契约', type: 'sym', val: '0700.HK' },
+      { title: '0700.HK · 腾讯控股（港元历史行情）', sub: '港股历史日线与公司披露', type: 'sym', val: '0700.HK' },
       ...window.FOLIO_COPILOT_SCENARIOS.map((sc) => ({
         title: `Agent: ${sc.chip}`,
         sub: '工作台预设分析场景',
@@ -237,8 +237,10 @@
             ? `当前持有 **${pos.qty} 股**（成本 $${pos.avgCost.toFixed(2)}），占组合权重 **${pos.weightPct.toFixed(2)}%**，未实现浮盈亏 **${V.fmtSignedUsd(pos.pnl)} (${V.fmtPct(pos.pnlPct)})**。`
             : `当前演示组合（总资产 **${V.fmtUsd(portfolio.totalAssets)}**）未持有该标的。`
         }\n` +
-        `- **能力边界提示**：当前演示工作台仅接入 Yahoo Finance 美股日/周线，未安装 Longbridge CLI（无实时 PE/财报流），可点击上方预设场景查看完整分析。`
-      : `### 数据源边界说明 (${state.activeSymbol})\n\n当前 Yahoo Finance 适配器仅覆盖美股延迟行情，无法获取 \`${state.activeSymbol}\` 的实时报价与盘口；AlphaFolio 拒绝在缺失数据源时猜测数字。`;
+        `- **数据来源**：行情来自 Yahoo Finance。「财务报表」和「新闻」提供标有日期的公司披露及 SEC 原文，实时估值和新闻流尚未接入。`
+      : state.activeSymbol === window.FOLIO_ISSUER_SNAPSHOT?.hkListing?.symbol
+        ? `### 腾讯控股历史行情 (${state.activeSymbol})\n\n${window.FOLIO_ISSUER_SNAPSHOT.hkListing.daily.slice(-1)[0].time} 收盘为 **${V.quotePrice(V.watchQuote(market, state.activeSymbol))}**。公司季报与原文可在工作台查看。实时盘口尚未接入。`
+        : `### 数据缺口 (${state.activeSymbol})\n\n尚未收录该标的的行情。`;
 
     state.copilotTurns.push({
       id: 'turn-' + Date.now(),
@@ -440,15 +442,15 @@
             </div>
             ${state.watchlist
               .map((sym) => {
-                const q = market.equities[sym];
+                const q = V.watchQuote(market, sym);
                 return `
                   <button class="watch-row ${state.activeSymbol === sym ? 'active' : ''}" data-watch-sym="${V.esc(sym)}">
                     <div style="min-width:0;">
                       <div class="watch-sym mono">${V.esc(sym)}</div>
-                      <div class="watch-name">${V.esc(q ? q.name : 'HKEX · 需 Longbridge')}</div>
+                      <div class="watch-name">${V.esc(q ? q.name : '行情未收录')}</div>
                     </div>
                     <div class="tnum">
-                      <div class="watch-price">${q ? V.fmtUsd(q.price) : '—'}</div>
+                      <div class="watch-price">${V.quotePrice(q)}</div>
                       <div class="watch-chg ${q ? V.chgClass(q.changePct) : 'subtle'}">${q ? V.fmtPct(q.changePct) : '不可用'}</div>
                     </div>
                   </button>`;
@@ -651,12 +653,6 @@
       };
     });
 
-    document.querySelectorAll('[data-kperiod-blocked]').forEach((el) => {
-      el.onclick = () => {
-        toast(`Yahoo Finance 仅提供日线 (1D) 与周线 (1W)，${el.dataset.kperiodBlocked} 周期需连接 Longbridge CLI`);
-      };
-    });
-
     const emaChk = document.getElementById('toggle-ema');
     if (emaChk) {
       emaChk.onchange = () => {
@@ -667,14 +663,15 @@
     }
 
     const kContainer = document.getElementById('kline-Dynamic-Container');
-    if (kContainer && market.equities[state.activeSymbol]) {
+    const chartQuote = kContainer && V.watchQuote(market, state.activeSymbol);
+    if (chartQuote) {
       const bindKbars = () => {
         kContainer.querySelectorAll('[data-kidx]').forEach((g) => {
           g.onmouseenter = () => {
             const idx = Number(g.dataset.kidx);
             if (state.klineHoverIdx !== idx) {
               state.klineHoverIdx = idx;
-              kContainer.innerHTML = V.renderKlineSvg(market.equities[state.activeSymbol], state.klinePeriod, state.showEma, idx);
+              kContainer.innerHTML = V.renderKlineSvg(chartQuote, state.klinePeriod, chartQuote.currency === 'HKD' ? false : state.showEma, idx);
               bindKbars();
             }
           };
@@ -683,7 +680,7 @@
         if (svgEl) {
           svgEl.onmouseleave = () => {
             state.klineHoverIdx = null;
-            kContainer.innerHTML = V.renderKlineSvg(market.equities[state.activeSymbol], state.klinePeriod, state.showEma, null);
+            kContainer.innerHTML = V.renderKlineSvg(chartQuote, state.klinePeriod, chartQuote.currency === 'HKD' ? false : state.showEma, null);
             bindKbars();
           };
         }
