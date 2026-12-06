@@ -369,6 +369,7 @@
           <span class="ctx-pill mono">标的: ${V.esc(state.activeSymbol)}</span>
           ${activePos ? `<span class="ctx-pill tnum">持仓: ${activePos.qty}股 (${activePos.weightPct.toFixed(1)}%)</span>` : ''}
           ${route === '/compare' ? `<span class="ctx-pill">对比组: ${state.compareSymbols.length}只</span>` : ''}
+          ${route === '/research' ? `<span class="ctx-pill mono">研报: report-${V.esc(state.activeSymbol.split('.')[0].toLowerCase())}-v1</span>` : ''}
         </div>
 
         <div class="copilot-scenarios">

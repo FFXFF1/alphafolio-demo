@@ -3,8 +3,8 @@
 (() => {
   const seenKey = 'alphafolio_architecture_seen_v1';
   const modules = {
-    research: { title: '深度研究编排', meta: 'Planner · Checkpoint', detail: 'Planner 拆分研究步骤，检查点保存计划、已完成的结果与仍在执行的调用。中断后复用已落盘的结果，从尚未完成的步骤恢复。' },
-    workbench: { title: '研究工作区', meta: '行情 · 组合 · 报告', detail: '当前工作区的页面、标的和组合进入本轮提问上下文。研究报告可以沉淀证据，并用于后续投资逻辑复盘。' },
+    research: { title: '深度研究编排', meta: 'Planner · Checkpoint', detail: '支持手动策略与自然语言意图映射，由 Planner 冻结取证计划，检查点保存计划、已完成的结果与仍在执行的调用。中断后复用已落盘的结果，从尚未完成的步骤恢复。' },
+    workbench: { title: '研究工作区', meta: '行情 · 组合 · 报告', detail: '当前工作区的页面、标的、持仓与研报指针（activeReportId）进入本轮提问上下文。Copilot 可按需读取研报与证据链开展追问，并沉淀用于后续投资逻辑复盘。' },
     electron: { title: 'Electron 进程隔离', meta: 'IPC · CredentialStore', detail: '渲染进程从预加载层调用白名单 IPC。凭证由主进程管理，在系统支持时通过 safeStorage 加密。' },
     run: { title: 'Session / Run 执行控制', meta: 'RunManager', detail: 'Session 保存多轮对话，Run 记录一次执行。开始前预占执行权，终态落库并将会话恢复至 idle 后再释放。' },
     pi: { title: '会话切换与扩展恢复', meta: 'PiRuntimeAdapter', detail: '一个 Pi 子进程通过 JSONL 进行通信，各会话使用独立文件。可选扩展故障时，适配器可以用核心扩展重试。' },
@@ -15,7 +15,7 @@
     trace: { title: '执行证据', meta: 'projectTrace', detail: '把运行和工具事件投影成只读时间线，保留实际状态与来源，供界面和评测读取。' },
     rules: { title: '确定性断言', meta: 'Deterministic Evaluators', detail: '规则读取工具记录，核对参数、数据来源、新鲜度和失败恢复情况，给出可以复查的评价结果。' },
     judge: { title: '语义评测', meta: 'LLM Judge', detail: '配置评测模型后，Judge 按用例检查研究回答。评测模型自身异常时记录 judge_error，保留原始运行记录。' },
-    eval: { title: '回归门禁', meta: 'Eval · PR Smoke', detail: '聚合用例结果并与基线比较，用回归门禁检查改动后的研究质量。可以从失败用例回看原始执行记录。' },
+    eval: { title: '回归门禁与反馈飞轮', meta: 'Eval · PR Smoke', detail: '聚合用例结果并与基线比较，用 CI 回归门禁检查改动后的研究质量；观点事后校准识别出的失误样本可离线导出为候选回归用例，形成可审计的受控进化闭环。' },
   };
   const responsibilities = {
     workbench: '从行情、持仓与报告发起研究', research: '冻结取证计划，保存步骤结果', electron: '白名单 IPC 与本机凭据存储',

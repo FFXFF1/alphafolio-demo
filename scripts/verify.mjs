@@ -109,7 +109,8 @@ for (const page of ['index.html', 'mobile.html']) {
   assert.match(read(page), /href="issuer\.css"/);
 }
 assert.equal(Object.keys(window.FOLIO_MARKET_SNAPSHOT.equities).length, 8);
-assert.equal(window.FOLIO_COPILOT_SCENARIOS.length, 6);
+assert.equal(window.FOLIO_COPILOT_SCENARIOS.length, 7);
+assert.ok(window.FOLIO_COPILOT_SCENARIOS.some((s) => s.id === 'research-followup'));
 assert.equal(window.FOLIO_DEMO_STORAGE_KEY, 'alphafolio_demo_state_v1');
 assert.equal(state.copilotTurns[0].prompt, window.FOLIO_COPILOT_SCENARIOS[0].prompt);
 saved.set('folio_static_demo_state_v2', JSON.stringify({ ...state, cashUsd: 1234, theme: 'dark', yahooSourceMode: 'live' }));
