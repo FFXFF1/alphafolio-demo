@@ -1308,6 +1308,34 @@
     const eqItem = market.equities[sym];
     const repWrap = window.FOLIO_RESEARCH_REPORTS[sym];
     const rep = repWrap?.parsed;
+    const issuer = window.FOLIO_ISSUER_SNAPSHOT?.issuers?.[sym];
+    const fin = issuer?.financials;
+    const val = issuer?.valuation;
+    const fcfUsd = fin ? (fin.operatingCash - fin.capitalPurchases - (fin.assetPrincipalPayments || 0)) / 100 : null;
+    const revYoy = fin && fin.revenueYearAgo ? ((fin.revenue / fin.revenueYearAgo - 1) * 100).toFixed(1) : null;
+    const secRows = issuer
+      ? `
+            <tr>
+              <td class="mono">company.financials</td>
+              <td>季收 $${(fin.revenue / 100).toFixed(2)} 亿 (${Number(revYoy) >= 0 ? '+' : ''}${revYoy}%)，营业利润 $${(fin.operatingIncome / 100).toFixed(2)} 亿，FCF ${fcfUsd < 0 ? '-' : ''}$${Math.abs(fcfUsd).toFixed(2)} 亿</td>
+              <td class="tiny muted">SEC EDGAR · ${esc(fin.periodEnd)}</td>
+              <td class="right"><span class="badge pos">${icon('check', 11)}<span>成功</span></span></td>
+            </tr>
+            <tr>
+              <td class="mono">company.valuation</td>
+              <td>历史观测 P/E ${val.pe.value.toFixed(2)}x · P/S ${val.ps.value.toFixed(2)}x</td>
+              <td class="tiny muted">Yahoo Valuation · ${esc(val.pe.date)}</td>
+              <td class="right"><span class="badge pos">${icon('check', 11)}<span>成功</span></span></td>
+            </tr>
+            <tr>
+              <td class="mono">research.news</td>
+              <td>已核验 ${issuer.news.length} 条 SEC 业绩发布与监管公告原文</td>
+              <td class="tiny muted">SEC EDGAR · Filings</td>
+              <td class="right"><span class="badge pos">${icon('check', 11)}<span>成功</span></span></td>
+            </tr>`
+      : '';
+    const succeededCount = issuer ? 6 : 3;
+    const missingCount = 16 - succeededCount;
     const strategies = ['综合策略', '技术与动量', '核心持仓复盘', '趋势与防守', '回调支撑诊断', '波动与风险复盘'];
     const stanceBadge = rep?.stance === '看多' ? 'pos' : rep?.stance === '看空' ? 'neg' : 'warn';
 
@@ -1335,7 +1363,7 @@
 
       <div class="card compact" style="margin-bottom:14px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-          <span class="small"><strong>能力取数记录 (Capability Execution Record)</strong> · 部分运行 (3 / 16 成功)</span>
+          <span class="small"><strong>能力取数记录 (Capability Execution Record)</strong> · 部分运行 (${succeededCount} / 16 成功)</span>
           <span class="tiny subtle mono">${esc(repWrap?.modelLabel)} · 耗时 ${repWrap?.elapsedMs}ms · Token ${repWrap?.usage?.total}</span>
         </div>
         <table class="data-table">
@@ -1358,11 +1386,11 @@
               <td>${esc(eqItem.name)} · ${esc(eqItem.exchange)} (${esc(eqItem.currency)})</td>
               <td class="tiny muted">Yahoo Finance · Meta</td>
               <td class="right"><span class="badge pos">${icon('check', 11)}<span>成功</span></span></td>
-            </tr>
+            </tr>${secRows}
             <tr>
-              <td class="mono">fundamentals.* / depth / news (13 项)</td>
-              <td class="muted">估值倍数、三大财报、盘口深度、逐笔资金流与新闻流未返回数据，报告置信度已做保守折减</td>
-              <td class="tiny muted">Longbridge CLI 未安装</td>
+              <td class="mono">depth / trades / capitalFlow / ratings (${missingCount} 项)</td>
+              <td class="muted">实时盘口深度、逐笔资金流、分析师一致目标价与私人券商实时持仓未接入公开演示环境，报告按 partial 缺口降级</td>
+              <td class="tiny muted">Longbridge 实时源未接入</td>
               <td class="right"><span class="badge warn">不可用</span></td>
             </tr>
           </tbody>
